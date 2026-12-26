@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# 打包 BarkPush Rust 版 fpk（默认并行隔离包 barkpush-rs 端口 18318，不碰现有正式版）
-# 用法：bash scripts/package-fpk.sh <已编译的二进制路径> [版本号，默认0.1.0]
-# 环境变量：
-#   APP_NAME     默认 barkpush-rs（并行隔离包，可与 Go 版并存）；APP_NAME=barkpush 出正式替换包
-#   SERVICE_PORT 默认并行包 18318 / 正式包 8317
+# 打包 BarkPush Rust 版 fpk（自 3.0.0 起只维护并默认打正式包 barkpush 端口 8317，-rs 隔离包已停用）
+# 用法：bash scripts/package-fpk.sh <已编译的二进制路径> [版本号，默认自动取 fpk/manifest 的 version]
+# 环境变量（一般无需设置）：
+#   APP_NAME     默认 barkpush（唯一正式包）；SERVICE_PORT 默认 8317
 #   FNPACK       fnpack 路径（默认自动找 PATH / .tools/fnpack，找不到则从飞牛官方源下载 1.3.3）
 set -euo pipefail
 
@@ -11,8 +10,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 BIN="${1:?用法: bash scripts/package-fpk.sh <二进制路径> [版本号]}"
-VERSION="${2:-0.1.0}"
-APP_NAME="${APP_NAME:-barkpush-rs}"
+DEFAULT_VER="$(sed -n 's/^version[[:space:]]*=[[:space:]]*//p' "${ROOT}/fpk/manifest" | head -n 1 | tr -d ' \r')"
+VERSION="${2:-${DEFAULT_VER}}"
+APP_NAME="${APP_NAME:-barkpush}"
 [ -f "${BIN}" ] || { echo "找不到二进制：${BIN}" >&2; exit 1; }
 
 if [ "${APP_NAME}" = "barkpush" ]; then

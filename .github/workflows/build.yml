@@ -1,8 +1,8 @@
 name: build
 
 # BarkPush Rust 版流水线：
-# - push main / tag v* 触发：单测 → musl 纯静态编译 → fnpack 打双包（并行测试包 + 正式替换包）→ 解包黑盒验收 → 传 artifact
-# - 打 tag v* 时自动建 GitHub Release 并附上两个 .fpk（沿用原 BarkPush 仓库的发版习惯）
+# - push main / tag v* 触发：单测 → musl 纯静态编译 → fnpack 只打正式包 barkpush(8317) → 解包黑盒与 PNG 图标验收 → 传 artifact
+# - 打 tag v* 时自动建 GitHub Release 并附正式包 .fpk（自 3.0.0 起不再编译/发布 -rs 并行隔离包）
 on:
   push:
     branches: [main]
@@ -59,17 +59,10 @@ jobs:
 
       - name: 下载官方 fnpack（飞牛官方源）
         run: |
-          curl -fsSL -o "${RUNNER_TEMP}/fnpack" "https://static2.fnnas.com/fnpack/fnpack-${FNPACK_VERSION}-linux-amd64"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o "${RUNNER_TEMP}/fnpack" "https://static2.fnnas.com/fnpack/fnpack-${FNPACK_VERSION}-linux-amd64"
           chmod +x "${RUNNER_TEMP}/fnpack"
 
-      - name: 打并行隔离包 barkpush-rs（端口 18318）并黑盒验收
-        env:
-          FNPACK: ${{ runner.temp }}/fnpack
-        run: |
-          APP_NAME=barkpush-rs SERVICE_PORT=18318 bash scripts/package-fpk.sh "$(pwd)/build/barkpush" 3.0.0
-          bash scripts/verify-fpk.sh dist/barkpush-rs_3.0.0_x86.fpk 18318 barkpush-rs
-
-      - name: 打正式替换包 barkpush（端口 8317）并黑盒验收
+      - name: 打正式包 barkpush（端口 8317）并黑盒验收（只产这一个包）
         env:
           FNPACK: ${{ runner.temp }}/fnpack
         run: |
@@ -77,19 +70,21 @@ jobs:
           bash scripts/verify-fpk.sh dist/barkpush_3.0.0_x86.fpk 8317 barkpush
 
       - name: 生成 SHA256 校验清单
-        run: (cd dist && sha256sum *.fpk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+        run: |
+          test "$(ls dist/*.fpk | wc -l)" -eq 1
+          (cd dist && sha256sum *.fpk > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
       - name: 上传 Actions artifact（保留 30 天）
         uses: actions/upload-artifact@v4
         with:
-          name: barkpush-rust-3.0.0-fpk
+          name: barkpush-fpk
           path: |
             dist/*.fpk
             dist/SHA256SUMS.txt
           retention-days: 30
           if-no-files-found: error
 
-      - name: 打 tag v* 时发布 GitHub Release（附两个安装包）
+      - name: 打 tag v* 时发布 GitHub Release（只附正式替换包）
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
@@ -100,6 +95,5 @@ jobs:
           body: |
             **Bark 定时推送 3.0.0（Rust 重写正式版）**：版本号定为 3.0（对应功能即全新视觉正式版，衔接原 Go 版 2.5.x 版本线），全新「暖橙律动」UI + 新图标 A「暖橙声波」，新增下一次推送实时倒计时横幅与周期筛选胶囊；同时修复上一版图标 PNG 文件被误清理换行符损坏、导致 NAS 桌面图标不显示的问题（打包验收已加入 PNG CRC 与解压完整性检查）。后端功能与 `config.json` 结构继续与 Go v2.5.11 保持兼容。
 
-            - **`barkpush-rs_3.0.0_x86.fpk`**：并行隔离包，应用名 `barkpush-rs`、端口 **18318**、独立数据目录 `/vol1/@appdata/barkpush-rs`，可与现有版本并排安装体验。
-            - **`barkpush_3.0.0_x86.fpk`（推荐用于正式替换）**：应用名 `barkpush`、端口 **8317**，覆盖升级现有 BarkPush，`/vol1/@appdata/barkpush/config.json` 自动沿用兼容（升级后即可看到新图标和新界面）。
-            - 两个包均未签名（`--nosign`），仅支持 x86_64，SHA256 见 `SHA256SUMS.txt`。
+            - **`barkpush_3.0.0_x86.fpk`（唯一正式包）**：应用名 `barkpush`、端口 **8317**，覆盖升级现有 BarkPush，`/vol1/@appdata/barkpush/config.json` 自动沿用兼容（升级后即可看到新图标和新界面）。
+            - 本包未签名（`--nosign`），仅支持 x86_64，SHA256 见 `SHA256SUMS.txt`。自 3.0.0 起不再编译和发布 `-rs` 并行隔离包。

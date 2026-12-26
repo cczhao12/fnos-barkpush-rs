@@ -12,21 +12,19 @@
 
 ---
 
-## 先分清两个安装包（重要）
+## 安装包说明（自 3.0.0 起只有唯一正式包）
 
-每次 CI 会同时打出两个 `.fpk`，用途完全不同，别装混：
+每次 CI 只编译和发布 **一个正式安装包**：`barkpush_<版本>_x86.fpk`（当前为 `barkpush_3.0.0_x86.fpk`）。
 
-| 包文件 | 应用名 `appname` | 桌面图标文字 | 监听端口 | 数据目录 | 适合场景 |
-|---|---|---|---|---|---|
-| `barkpush-rs_1.0.0_x86.fpk`（**并行隔离包，推荐先试这个**） | `barkpush-rs` | `Bark·Rust` | **18318**（固定） | `/vol1/@appdata/barkpush-rs` | **和现有 Go 版并排安装**。不抢 8317，也不共用配置——不会跟你现有的正式提醒重复推送。打开后是一套全新的空配置，自己建个测试任务体验即可 |
-| `barkpush_1.0.0_x86.fpk`（**正式替换包**） | `barkpush` | `Bark 定时推送` | **8317**（固定） | `/vol1/@appdata/barkpush` | 确认 Rust 版好用后，用它直接覆盖升级现有 Go 版。`config.json` 字段完全兼容，老任务、设备列表、历史记录直接沿用 |
-
-两个包的端口都是固定的，**安装向导里不用你填端口**（避免“装个应用还要自己选端口”的麻烦）；只有端口真被占用时才需要改安装目录下 `etc/settings.conf` 的 `PORT=`。
+- 应用名 `barkpush`、桌面图标文字 `Bark 定时推送`、监听端口固定 **8317**、数据目录 `/vol1/@appdata/barkpush`。
+- 直接覆盖升级现有 BarkPush（含原 Go 版或本仓库早期版本），`config.json` 字段完全兼容，老任务、设备列表、历史记录全部沿用。
+- **`-rs` 并行隔离包（端口 18318）自 3.0.0 起已停用**，后续不再编译、不再发包；历史 Release 里的 `-rs` 附件仅作存档。如果 NAS 上曾装过 `barkpush-rs` 测试包，不需要了可直接在应用中心卸载（与正式包数据目录互不影响）。
+- 安装向导里不用填端口；只有端口真被占用时才需要改安装目录下 `etc/settings.conf` 的 `PORT=`。
 
 ### 安装方法
-1. 从 [Releases](https://github.com/cczhao12/fnos-barkpush-rs/releases)（或 Actions 最新构建的 artifact）下载对应的 `.fpk`。
+1. 从 [Releases](https://github.com/cczhao12/fnos-barkpush-rs/releases)（或 Actions 最新构建的 artifact）下载 `barkpush_*.fpk` 正式包。
 2. 飞牛桌面 → 应用中心 → 左下角「手动安装」→ 选择下载的 `.fpk`（未签名包按系统提示继续即可）。
-3. 如果装的是**正式替换包**且想直接接管老任务，覆盖安装时系统会保留 `/vol1/@appdata/barkpush` 数据目录；不放心可先在文件管理器里备份一下 `config.json`。
+3. 覆盖安装时想直接接管老任务，覆盖安装时系统会保留 `/vol1/@appdata/barkpush` 数据目录；不放心可先在文件管理器里备份一下 `config.json`。
 4. 安装后在桌面点开图标，右上角「添加设备」填入 Bark 的 Key（默认官方 `https://api.day.app`），点「测试」确认手机能收到，再建定时任务。
 
 ---
@@ -89,15 +87,11 @@ unset CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER   # 不要用 musl-gcc 覆�
 cargo build --locked --release --target x86_64-unknown-linux-musl
 file target/x86_64-unknown-linux-musl/release/barkpush # 应显示 static-pie linked
 
-# 4. 打包（会自动准备飞牛官方 fnpack 1.3.3；未签名 --nosign）
-# 并行隔离包 barkpush-rs（默认端口 18318）：
-APP_NAME=barkpush-rs bash scripts/package-fpk.sh "$(pwd)/target/x86_64-unknown-linux-musl/release/barkpush" 1.0.0
-# 正式替换包 barkpush（端口 8317）：
-APP_NAME=barkpush SERVICE_PORT=8317 bash scripts/package-fpk.sh "$(pwd)/target/x86_64-unknown-linux-musl/release/barkpush" 1.0.0
+# 4. 打包正式包（默认即 barkpush:8317，版本自动取 manifest；--nosign 未签名）
+bash scripts/package-fpk.sh "$(pwd)/target/x86_64-unknown-linux-musl/release/barkpush"
 
-# 5. 解包黑盒验收（真实走 cmd/main 启动、curl 接口、停止后 status 返回 3）
-bash scripts/verify-fpk.sh dist/barkpush-rs_1.0.0_x86.fpk 18318 barkpush-rs
-bash scripts/verify-fpk.sh dist/barkpush_1.0.0_x86.fpk 8317 barkpush
+# 5. 解包黑盒验收（启停、接口、服务返回码 + 包内 PNG 图标 CRC/解压完整性）
+bash scripts/verify-fpk.sh dist/barkpush_3.0.0_x86.fpk 8317 barkpush
 ```
 
 开发模式直跑（默认 `18317` 端口，数据落 `.devdata/`）：`bash scripts/dev.sh`。
