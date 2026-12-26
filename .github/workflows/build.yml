@@ -1,0 +1,105 @@
+name: build
+
+# BarkPush Rust 版流水线：
+# - push main / tag v* 触发：单测 → musl 纯静态编译 → fnpack 打双包（并行测试包 + 正式替换包）→ 解包黑盒验收 → 传 artifact
+# - 打 tag v* 时自动建 GitHub Release 并附上两个 .fpk（沿用原 BarkPush 仓库的发版习惯）
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FNPACK_VERSION: '1.3.3'
+  TARGET: x86_64-unknown-linux-musl
+  RUST_VERSION: '1.100.1'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Rust 1.100.1 与 musl 工具链
+        run: |
+          rustup toolchain install "${RUST_VERSION}" --profile minimal --target "${TARGET}"
+          rustup default "${RUST_VERSION}"
+          rustc --version
+          sudo apt-get update
+          sudo apt-get install -y musl-tools file python3 curl
+
+      # 仓库 .cargo/config.toml 为国内 rsproxy 镜像替换；GitHub runner 直连 crates.io 更稳（--locked 不受影响）
+      - name: 恢复官方 crates.io 源
+        run: mv .cargo/config.toml "${RUNNER_TEMP}/cargo-config.toml.bak"
+
+      - name: Rust 单元与接口集成测试
+        run: cargo test --locked --lib
+
+      - name: 前端 JS 语法检查与生命周期脚本检查
+        run: |
+          node --check fpk/app/www/app.js
+          for f in fpk/cmd/*; do bash -n "$f"; done
+          bash -n scripts/package-fpk.sh scripts/verify-fpk.sh
+
+      # 只用 musl-gcc 给 ring 等 C 代码当 CC，不覆盖 LINKER，保证 self-contained static-pie
+      - name: 编译纯静态 musl release 二进制
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+        run: |
+          cargo build --locked --release --target "${TARGET}"
+          mkdir -p build
+          cp "target/${TARGET}/release/barkpush" build/barkpush
+          chmod +x build/barkpush
+          file build/barkpush
+          file build/barkpush | grep -E 'static-pie|statically linked'
+
+      - name: 下载官方 fnpack（飞牛官方源）
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/fnpack" "https://static2.fnnas.com/fnpack/fnpack-${FNPACK_VERSION}-linux-amd64"
+          chmod +x "${RUNNER_TEMP}/fnpack"
+
+      - name: 打并行隔离包 barkpush-rs（端口 18318）并黑盒验收
+        env:
+          FNPACK: ${{ runner.temp }}/fnpack
+        run: |
+          APP_NAME=barkpush-rs SERVICE_PORT=18318 bash scripts/package-fpk.sh "$(pwd)/build/barkpush" 0.1.0
+          bash scripts/verify-fpk.sh dist/barkpush-rs_0.1.0_x86.fpk 18318 barkpush-rs
+
+      - name: 打正式替换包 barkpush（端口 8317）并黑盒验收
+        env:
+          FNPACK: ${{ runner.temp }}/fnpack
+        run: |
+          APP_NAME=barkpush SERVICE_PORT=8317 bash scripts/package-fpk.sh "$(pwd)/build/barkpush" 0.1.0
+          bash scripts/verify-fpk.sh dist/barkpush_0.1.0_x86.fpk 8317 barkpush
+
+      - name: 生成 SHA256 校验清单
+        run: (cd dist && sha256sum *.fpk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: 上传 Actions artifact（保留 30 天）
+        uses: actions/upload-artifact@v4
+        with:
+          name: barkpush-rust-0.1.0-fpk
+          path: |
+            dist/*.fpk
+            dist/SHA256SUMS.txt
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: 打 tag v* 时发布 GitHub Release（附两个安装包）
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.fpk
+            dist/SHA256SUMS.txt
+          generate_release_notes: true
+          body: |
+            BarkPush Rust 重写首版（功能对齐 Go v2.5.11，纯 Rust + rustls 单静态二进制，只支持 x86_64）。
+
+            - **`barkpush-rs_0.1.0_x86.fpk`（推荐先装这个“试试”）**：并行隔离包，应用名 `barkpush-rs`、桌面图标「Bark·Rust」、端口 **18318**、独立数据目录 `/vol1/@appdata/barkpush-rs`。**不会和现有 Go 版 Bark 推送抢 8317，也不会重复推送**（里面是全新的空配置，自己建任务测试即可）。
+            - **`barkpush_0.1.0_x86.fpk`（正式替换包）**：应用名 `barkpush`、端口 **8317**，直接覆盖升级现有 Go 版，数据目录 `/vol1/@appdata/barkpush/config.json` 自动沿用兼容（升级前请先在飞牛应用中心停止旧版，或覆盖安装时自动走升级脚本）。
+            - 两个包均未签名（`--nosign`），SHA256 见 `SHA256SUMS.txt`。

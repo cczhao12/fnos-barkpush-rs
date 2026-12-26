@@ -1,0 +1,4 @@
+#!/bin/bash
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+TRIM_APPDEST="${TRIM_APPDEST:-/var/apps/barkpush/target}" bash "$(dirname "$0")/main" stop || true
+exit 0

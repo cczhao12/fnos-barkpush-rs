@@ -1,0 +1,127 @@
+#!/bin/bash
+# Bark 定时推送（Rust 版）生命周期脚本：start / stop / status
+# 飞牛调用脚本时 PATH 极简，显式补全；status 运行中 exit 0、未运行 exit 3。
+
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export LANG="${LANG:-zh_CN.UTF-8}"
+
+APP_DIR="${TRIM_APPDEST:-/var/apps/barkpush/target}"
+VAR_DIR="${TRIM_PKGVAR:-/var/apps/barkpush/var}"
+ETC_DIR="${TRIM_PKGETC:-/var/apps/barkpush/etc}"
+PID_FILE="${VAR_DIR}/app.pid"
+LOG_FILE="${VAR_DIR}/app.log"
+BIN="${APP_DIR}/server/barkpush-linux-amd64"
+
+if [ ! -f "${BIN}" ] && [ -f "${APP_DIR}/app/server/barkpush-linux-amd64" ]; then
+    BIN="${APP_DIR}/app/server/barkpush-linux-amd64"
+fi
+
+DEFAULT_PORT="__DEFAULT_PORT__"
+case "${DEFAULT_PORT}" in ''|*[!0-9]*) DEFAULT_PORT=8317 ;; esac
+
+# 端口优先级与二进制一致：settings.conf > TRIM_SERVICE_PORT > DEFAULT_PORT
+PORT=""
+PORT_CONF="${ETC_DIR}/settings.conf"
+if [ -r "${PORT_CONF}" ]; then
+    PORT=$(sed -n 's/^[[:space:]]*PORT[[:space:]]*=[[:space:]]*\([0-9]\{1,5\}\).*/\1/p' "${PORT_CONF}" | head -n 1)
+fi
+if [ -z "${PORT}" ] && [ -n "${TRIM_SERVICE_PORT}" ]; then
+    PORT="${TRIM_SERVICE_PORT}"
+fi
+case "${PORT}" in ''|*[!0-9]*) PORT="${DEFAULT_PORT}" ;; esac
+export TRIM_SERVICE_PORT="${PORT}"
+
+mkdir -p "${VAR_DIR}" 2>/dev/null || true
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}" 2>/dev/null || true
+}
+
+is_running() {
+    local pid="$1"
+    [ -n "${pid}" ] || return 1
+    kill -0 "${pid}" 2>/dev/null || return 1
+    # 防止 PID 被系统复用误判：能读到 cmdline 时必须含本二进制名
+    if [ -r "/proc/${pid}/cmdline" ]; then
+        local cmdline
+        cmdline=$(tr '\0' ' ' 2>/dev/null < "/proc/${pid}/cmdline" || true)
+        echo "${cmdline}" | grep -q 'barkpush-linux-amd64' || return 1
+    fi
+    return 0
+}
+
+status() {
+    if [ -f "${PID_FILE}" ]; then
+        local pid
+        pid=$(head -n 1 "${PID_FILE}" 2>/dev/null | tr -d '[:space:]')
+        if is_running "${pid}"; then
+            return 0
+        fi
+        rm -f "${PID_FILE}" 2>/dev/null || true
+    fi
+    return 1
+}
+
+stop_process() {
+    if [ -f "${PID_FILE}" ]; then
+        local pid count
+        pid=$(head -n 1 "${PID_FILE}" 2>/dev/null | tr -d '[:space:]')
+        if is_running "${pid}"; then
+            log_msg "Stopping pid ${pid} ..."
+            kill -TERM "${pid}" 2>/dev/null || true
+            count=0
+            while is_running "${pid}" && [ "${count}" -lt 10 ]; do
+                sleep 1
+                count=$((count + 1))
+            done
+            if is_running "${pid}"; then
+                kill -KILL "${pid}" 2>/dev/null || true
+                sleep 1
+            fi
+        fi
+        rm -f "${PID_FILE}" 2>/dev/null || true
+    fi
+    return 0
+}
+
+start_process() {
+    if status; then
+        return 0
+    fi
+    if [ ! -f "${BIN}" ]; then
+        echo "应用文件缺失：${BIN}，请重新安装本应用。" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+        exit 1
+    fi
+    chmod +x "${BIN}" 2>/dev/null || true
+    log_msg "Starting ${BIN} (port ${PORT}) ..."
+    nohup "${BIN}" >> "${LOG_FILE}" 2>&1 &
+    echo $! > "${PID_FILE}"
+
+    sleep 2
+    if ! status; then
+        tail_msg=$(tail -n 5 "${LOG_FILE}" 2>/dev/null || true)
+        echo "Bark 定时推送启动失败，可能端口 ${PORT} 被占用。日志：${tail_msg}" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+        rm -f "${PID_FILE}" 2>/dev/null || true
+        exit 1
+    fi
+    return 0
+}
+
+case "$1" in
+start)
+    start_process
+    ;;
+stop)
+    stop_process
+    ;;
+status)
+    if status; then
+        exit 0
+    else
+        exit 3
+    fi
+    ;;
+*)
+    exit 1
+    ;;
+esac

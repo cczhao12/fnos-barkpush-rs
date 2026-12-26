@@ -1,0 +1,25 @@
+[
+  {
+    "stepTitle": "Bark 定时推送",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "安装后桌面会出现图标。打开网页即可添加<b>接收设备</b>（Bark 服务器地址 + 设备 Key）和推送任务，到点自动推送到手机。服务端口已固定，无需手动选择。"
+      },
+      {
+        "type": "text",
+        "field": "wizard_bark_server",
+        "label": "Bark 服务器地址（默认值，可在应用内改）",
+        "initValue": "https://api.day.app",
+        "rules": []
+      },
+      {
+        "type": "password",
+        "field": "wizard_default_key",
+        "label": "默认设备 Key（可留空，稍后在应用内添加）",
+        "initValue": "",
+        "rules": []
+      }
+    ]
+  }
+]

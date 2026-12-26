@@ -1,0 +1,15 @@
+appname               = barkpush
+version               = 0.1.0
+display_name          = Bark 定时推送
+desc                  = 用 Rust 重写的 Bark 定时推送：图形界面填写服务器地址、设备 Key、推送时间和内容，到点自动推送到手机。
+platform              = x86
+source                = thirdparty
+maintainer            = 楠哥
+distributor           = 楠哥
+desktop_uidir         = ui
+desktop_applaunchname = barkpush.Application
+service_port          = 8317
+os_min_version        = 1.2.1200
+ctl_stop              = true
+disable_authorization_path = true
+changelog             = 0.1.0 Rust 重写首版（功能对齐 Go v2.5.11，纯 Rust 单二进制，无需 Python/Go 运行环境）。

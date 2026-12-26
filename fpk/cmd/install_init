@@ -1,0 +1,12 @@
+#!/bin/bash
+### 安装前调用：纯 Rust 静态单二进制，不依赖 Python3 或 Go 运行环境
+
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+ARCH=$(uname -m)
+if [ "${ARCH}" != "x86_64" ]; then
+    echo "本安装包仅支持 x86_64（amd64）飞牛 NAS，当前架构为 ${ARCH}。" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+    exit 1
+fi
+
+exit 0

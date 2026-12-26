@@ -1,0 +1,41 @@
+#!/bin/bash
+### 安装后调用：写入固定端口与初始 Bark 服务器/默认 Key（已存在配置不覆盖）
+
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+DEFAULT_PORT="__DEFAULT_PORT__"
+case "${DEFAULT_PORT}" in ''|*[!0-9]*) DEFAULT_PORT=8317 ;; esac
+
+VAR_DIR="${TRIM_PKGVAR:-/var/apps/barkpush/var}"
+ETC_DIR="${TRIM_PKGETC:-/var/apps/barkpush/etc}"
+CONF="${VAR_DIR}/config.json"
+PORT_CONF="${ETC_DIR}/settings.conf"
+
+mkdir -p "${VAR_DIR}" "${ETC_DIR}" 2>/dev/null
+chmod 700 "${VAR_DIR}" 2>/dev/null || true
+touch "${VAR_DIR}/app.log" 2>/dev/null || true
+
+cat > "${PORT_CONF}" <<EOFCFG
+PORT=${DEFAULT_PORT}
+EOFCFG
+chmod 644 "${PORT_CONF}" 2>/dev/null || true
+
+if [ ! -f "${CONF}" ]; then
+    SERVER="${wizard_bark_server:-https://api.day.app}"
+    [ -z "${SERVER}" ] && SERVER="https://api.day.app"
+    KEY="${wizard_default_key:-}"
+    SERVER_ESC=$(printf '%s' "${SERVER}" | sed 's/\\/\\\\/g; s/"/\\"/g')
+    KEY_ESC=$(printf '%s' "${KEY}" | sed 's/\\/\\\\/g; s/"/\\"/g')
+    cat > "${CONF}" <<EOFJSON
+{
+  "bark_server": "${SERVER_ESC}",
+  "default_key": "${KEY_ESC}",
+  "recipients": [],
+  "tasks": [],
+  "history": []
+}
+EOFJSON
+    chmod 600 "${CONF}" 2>/dev/null || true
+fi
+
+exit 0
