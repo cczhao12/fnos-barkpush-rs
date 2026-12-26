@@ -8,7 +8,7 @@ pub mod schedule;
 pub mod store;
 pub mod web;
 
-pub const VERSION: &str = "1.0.0";
+pub const VERSION: &str = "3.0.0";
 
 #[cfg(test)]
 mod tests;

@@ -36,3 +36,5 @@
 - 铁律：**绝对禁止对 `fpk/` 下所有文件无差别跑 `sed` 清 CR**，清理范围只能限定在 `${STAGE}/cmd/*`、`*.sh`、`manifest`、`wizard/*`、`config/*` 等纯文本文件。`.gitattributes` 已加 `*.png binary` / `*.PNG binary`。
 - 1.0.0 防线：`scripts/verify-fpk.sh` 现在用 Python 解外层 `.fpk` tar 和内层 `app.tgz` tar，对里面每一个 `.png` 做逐块 CRC32 + zlib 解压完整性校验，并强制检查落盘 `ui/images/icon_64.png`(64×64)、`icon_256.png`(256×256)、`www/icon.png` 可完整解码，GitHub CI 每个包都会跑这套验收。
 - 1.0.0 前端结构：方案 B「暖橙律动」+ 图标 A「暖橙声波」。改 `app.js` 卡片模板时三条红线不能破：① 任务卡根元素保留 `class="task..."` 与 `data-id`（事件委托靠 `closest('.task')` 找任务）；② 设备卡根元素保留 `class="rec"` 与 `data-id`；③ 弹窗 DOM id、`.mask.show`、`WHEEL_ITEM=36` 对应 CSS 高度（36px 行高/72px 垫片/180px 视窗）不要动。筛选状态只有前端变量 `activeFilter`，不落盘、不改后端。
+
+> 版本号补充（2026-12-26 晚）：楠哥拍板正式版本号定为 **3.0**（包/manifest/Cargo 版本为 `3.0.0`，tag `v3.0.0`，页面徽标 `3.0`），内容即上述 1.0.0 定稿视觉与功能，后续维护一律从 `3.0.0` 起递增。
