@@ -4,7 +4,11 @@
 
 - 原 Go 仓库（未改动）：[`cczhao12/fnos-barkpush`](https://github.com/cczhao12/fnos-barkpush)
 - 本仓库：[`cczhao12/fnos-barkpush-rs`](https://github.com/cczhao12/fnos-barkpush-rs)
-- 当前版本：**`0.1.0`**（只打 x86_64 / amd64，未签名 `--nosign`，个人自用）
+- 当前版本：**`1.0.0`**（只打 x86_64 / amd64，未签名 `--nosign`，个人自用）
+
+### 1.0.0 更新亮点
+- 全新「暖橙律动」UI + 新图标 A「暖橙声波」，新增下一次推送倒计时横幅与周期筛选胶囊；手机竖屏自动切换为单列大按钮布局。
+- 修复 `0.1.0` 图标 PNG 被文本换行处理损坏、NAS 桌面不显示图标的问题；升级覆盖安装 1.0.0 正式包后桌面新图标即可正常显示（若桌面缓存未刷新，可刷新桌面或重启桌面客户端）。
 
 ---
 
@@ -14,8 +18,8 @@
 
 | 包文件 | 应用名 `appname` | 桌面图标文字 | 监听端口 | 数据目录 | 适合场景 |
 |---|---|---|---|---|---|
-| `barkpush-rs_0.1.0_x86.fpk`（**并行隔离包，推荐先试这个**） | `barkpush-rs` | `Bark·Rust` | **18318**（固定） | `/vol1/@appdata/barkpush-rs` | **和现有 Go 版并排安装**。不抢 8317，也不共用配置——不会跟你现有的正式提醒重复推送。打开后是一套全新的空配置，自己建个测试任务体验即可 |
-| `barkpush_0.1.0_x86.fpk`（**正式替换包**） | `barkpush` | `Bark 定时推送` | **8317**（固定） | `/vol1/@appdata/barkpush` | 确认 Rust 版好用后，用它直接覆盖升级现有 Go 版。`config.json` 字段完全兼容，老任务、设备列表、历史记录直接沿用 |
+| `barkpush-rs_1.0.0_x86.fpk`（**并行隔离包，推荐先试这个**） | `barkpush-rs` | `Bark·Rust` | **18318**（固定） | `/vol1/@appdata/barkpush-rs` | **和现有 Go 版并排安装**。不抢 8317，也不共用配置——不会跟你现有的正式提醒重复推送。打开后是一套全新的空配置，自己建个测试任务体验即可 |
+| `barkpush_1.0.0_x86.fpk`（**正式替换包**） | `barkpush` | `Bark 定时推送` | **8317**（固定） | `/vol1/@appdata/barkpush` | 确认 Rust 版好用后，用它直接覆盖升级现有 Go 版。`config.json` 字段完全兼容，老任务、设备列表、历史记录直接沿用 |
 
 两个包的端口都是固定的，**安装向导里不用你填端口**（避免“装个应用还要自己选端口”的麻烦）；只有端口真被占用时才需要改安装目录下 `etc/settings.conf` 的 `PORT=`。
 
@@ -87,13 +91,13 @@ file target/x86_64-unknown-linux-musl/release/barkpush # 应显示 static-pie li
 
 # 4. 打包（会自动准备飞牛官方 fnpack 1.3.3；未签名 --nosign）
 # 并行隔离包 barkpush-rs（默认端口 18318）：
-APP_NAME=barkpush-rs bash scripts/package-fpk.sh "$(pwd)/target/x86_64-unknown-linux-musl/release/barkpush" 0.1.0
+APP_NAME=barkpush-rs bash scripts/package-fpk.sh "$(pwd)/target/x86_64-unknown-linux-musl/release/barkpush" 1.0.0
 # 正式替换包 barkpush（端口 8317）：
-APP_NAME=barkpush SERVICE_PORT=8317 bash scripts/package-fpk.sh "$(pwd)/target/x86_64-unknown-linux-musl/release/barkpush" 0.1.0
+APP_NAME=barkpush SERVICE_PORT=8317 bash scripts/package-fpk.sh "$(pwd)/target/x86_64-unknown-linux-musl/release/barkpush" 1.0.0
 
 # 5. 解包黑盒验收（真实走 cmd/main 启动、curl 接口、停止后 status 返回 3）
-bash scripts/verify-fpk.sh dist/barkpush-rs_0.1.0_x86.fpk 18318 barkpush-rs
-bash scripts/verify-fpk.sh dist/barkpush_0.1.0_x86.fpk 8317 barkpush
+bash scripts/verify-fpk.sh dist/barkpush-rs_1.0.0_x86.fpk 18318 barkpush-rs
+bash scripts/verify-fpk.sh dist/barkpush_1.0.0_x86.fpk 8317 barkpush
 ```
 
 开发模式直跑（默认 `18317` 端口，数据落 `.devdata/`）：`bash scripts/dev.sh`。
@@ -101,7 +105,7 @@ bash scripts/verify-fpk.sh dist/barkpush_0.1.0_x86.fpk 8317 barkpush
 ### GitHub Actions 与发版
 - push 到 `main` 或手动触发：跑测试 → 编译静态 musl → 打两个 `.fpk` → 各跑一遍解包黑盒验收 → 上传 artifact（保留 30 天）。
 - 打 tag `v*` 推送：除了上述流程，自动创建 GitHub Release 并上传两个 `.fpk` 与 `SHA256SUMS.txt`。
-- 注意：版本号只在一处主源头维护——`src/lib.rs` 的 `VERSION`、`Cargo.toml` 的 `version`、`fpk/manifest` 的 `version` 以及 `package-fpk.sh` 传入的版本参数保持一致（CI 固定传 `0.1.0`，升级发版时一并改）。
+- 注意：版本号只在一处主源头维护——`src/lib.rs` 的 `VERSION`、`Cargo.toml` 的 `version`、`fpk/manifest` 的 `version` 以及 `package-fpk.sh` 传入的版本参数保持一致（CI 固定传 `1.0.0`，升级发版时一并改）。
 
 ---
 

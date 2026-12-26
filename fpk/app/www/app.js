@@ -373,7 +373,7 @@
     var box = $("recList");
     if (!list.length) {
       setHTML("recList",
-        '<div class="empty rec-empty"><b>还没有接收设备</b>先加一台，任务才有地方可发</div>');
+        '<div class="empty rec-empty"><b>还没有接收设备</b>点右上角「+ 添加」，任务才有地方可发</div>');
       return;
     }
     setHTML("recList", list.map(function (r, i) {
@@ -392,61 +392,101 @@
     }).join(""));
   }
 
+  function typeMetaOf(t) {
+    var k = bucketOf(t);
+    var s = t.schedule || {};
+    if (k === "daily") return { label: "每天", bg: "#ffe8e1", fg: "#e04e2b", ibg: "#ffefe8", col: "#ea580c", ico: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
+    if (k === "weekly") {
+      var wd = (s.weekdays || []).slice().sort(function (a, b) { return a - b; });
+      var cn = ["一", "二", "三", "四", "五", "六", "日"];
+      var short = wd.length ? wd.map(function (d) { return cn[d] || ""; }).join("") : "";
+      return { label: short ? "周" + short : "每周", bg: "#f1ebff", fg: "#7c3aed", ibg: "#f5f0ff", col: "#7c3aed", ico: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>' };
+    }
+    if (k === "monthly") return { label: "每月", bg: "#eef2ff", fg: "#4f46e5", ibg: "#eef2ff", col: "#4f46e5", ico: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15h3"/>' };
+    if (k === "interval") return { label: "按间隔", bg: "#e6f7ef", fg: "#0f8a53", ibg: "#e9f9f0", col: "#0f8a53", ico: '<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 014-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 01-4 4H3"/>' };
+    if (k === "paused") return { label: "已暂停", bg: "#f3ede8", fg: "#8c7b70", ibg: "#f5f0ec", col: "#8c7b70", ico: '<path d="M9 5v14M15 5v14"/>' };
+    if (k === "terminated") return { label: "已终止", bg: "#f3ede8", fg: "#9c8b7e", ibg: "#f5f0ec", col: "#9c8b7e", ico: '<path d="M5 13l4 4L19 7"/>' };
+    return { label: "单次", bg: "#fff1e6", fg: "#ea580c", ibg: "#fff4e8", col: "#d97706", ico: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6M12 2v3"/>' };
+  }
+
   function taskCard(t) {
     var st = t.schedule || {};
-    // 单次任务的卡片已经用「单次 12-28 09:00」表达了时间，不再重复一行「下次」
-    var when;
-    if (t.pending) {
-      when = '<span class="pending-when">保存中…</span>';
-    } else if (t.enabled) {
-      if (st.type === "once") {
-        when = t.next_run ? "" : "<span>时间已过，不会再推</span>";
-      } else {
-        when = t.next_run
-          ? "<span>下次 <b>" + esc(fmtWhen(t.next_run)) + "</b></span>"
-          : "<span>未排程</span>";
-      }
-    } else {
-      when = isFinished(t) ? "<span>已终止</span>" : "<span>已暂停</span>";
-    }
-
-    var badge = "";
+    var tm = typeMetaOf(t);
+    var who = t.recipient_name || "默认地址";
+    var lastBadge = "";
     if (t.last_result) {
-      badge = '<span class="badge ' + (t.last_result_ok ? "ok" : "fail") + '">' +
+      lastBadge = '<span class="badge ' + (t.last_result_ok ? "ok" : "fail") + '">' +
         esc(t.last_result.length > 22 ? t.last_result.slice(0, 22) + "…" : t.last_result) + "</span>";
     }
-    var who = t.recipient_name || "默认地址";
-    // 占位卡（还在保存）不给按钮：这时候点删除/编辑，操作的是一个服务端还不存在的 id
+    var pillText = "", pillIdle = false;
+    if (t.pending) { pillText = "保存中…"; pillIdle = true; }
+    else if (t.enabled && t.next_run) { pillText = fmtWhen(t.next_run); }
+    else if (t.enabled) { pillText = "未排程"; pillIdle = true; }
+    else { pillText = isFinished(t) ? "已终止" : "已暂停"; pillIdle = true; }
+
     var side = t.pending
       ? '<div class="task-side"></div>'
       : '<div class="task-side">' +
-          '<button class="sw ' + (t.enabled ? "on" : "") + '" data-act="toggle" title="启用/暂停"></button>' +
-          '<div class="act-row">' +
-            '<button class="btn ghost sm" data-act="run">立即推送</button>' +
-            '<button class="btn ghost sm" data-act="edit">编辑</button>' +
-            '<button class="btn ghost sm" data-act="del">删除</button>' +
+          '<div class="t-pill' + (pillIdle ? " idle" : "") + '">' + esc(pillText) + '</div>' +
+          '<div class="t-acts">' +
+            '<button type="button" class="t-btn run" data-act="run">立即推送</button>' +
+            '<button type="button" class="t-btn" data-act="edit">编辑</button>' +
+            '<button type="button" class="t-btn" data-act="toggle">' + (t.enabled ? "暂停" : "启用") + '</button>' +
+            '<button type="button" class="t-btn del" data-act="del">删除</button>' +
           "</div>" +
         "</div>";
+
+    var bodyTxt = [t.title, t.body].filter(Boolean).join(" · ");
     return '<div class="task' + (t.enabled ? "" : " off") + (t.pending ? " saving" : "") +
       '" data-level="' + esc(t.level) + '" data-id="' + esc(t.id) + '">' +
-      '<div class="task-main">' +
-        '<div class="task-top">' +
+      '<div class="task-ico" style="background:' + tm.ibg + ';color:' + tm.col + '">' +
+        '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + tm.ico + '</svg>' +
+      '</div>' +
+      '<div class="task-info">' +
+        '<div class="t-head">' +
           '<span class="task-name">' + esc(t.name) + "</span>" +
-          '<span class="badge">' + esc(LEVELS[t.level] || t.level) + "</span>" +
-          badge +
-        "</div>" +
-        '<div class="task-meta">' +
-          "<span>" + esc(scheduleText(t)) + "</span>" +
-          '<span class="who">发给 <b>' + esc(who) + "</b></span>" +
-          when +
-          (t.last_run ? "<span>上次 " + esc(fmtShort(t.last_run)) + "</span>" : "") +
-        "</div>" +
-        (t.title || t.body
-          ? '<div class="task-body">' + esc([t.title, t.body].filter(Boolean).join(" · ")) + "</div>"
-          : "") +
-      "</div>" +
-      side +
-    "</div>";
+          '<span class="t-tag" style="background:' + tm.bg + ';color:' + tm.fg + '">' + esc(tm.label) + '</span>' +
+          '<span class="t-level">' + esc(LEVELS[t.level] || t.level) + '</span>' +
+          lastBadge +
+        '</div>' +
+        '<div class="task-meta"><span>' + esc(scheduleText(t)) + '</span><span class="sep">·</span><span>发给 <b>' + esc(who) + "</b></span></div>" +
+        (bodyTxt ? '<div class="task-body">' + esc(bodyTxt) + '</div>' : "") +
+      '</div>' + side + '</div>';
+  }
+
+  var activeFilter = "all";
+  var heroTargetMs = 0;
+
+  function renderHero() {
+    var tasks = (state.tasks || []).filter(function (t) { return t.enabled && t.next_run && nextMs(t) < Infinity; });
+    tasks.sort(function (a, b) { return nextMs(a) - nextMs(b); });
+    var activeCount = (state.tasks || []).filter(function (t) { return t.enabled; }).length;
+    var elName = $("heroNextName"), elMeta = $("heroNextMeta"), elSub = $("heroSub"), elCd = $("heroCountdown");
+    if (!elName) return;
+    if (tasks.length) {
+      var n = tasks[0];
+      heroTargetMs = nextMs(n);
+      elName.textContent = n.name || "未命名提醒";
+      elMeta.textContent = fmtWhen(n.next_run) + " · 发给 " + (n.recipient_name || "默认地址") + " · " + (LEVELS[n.level] || n.level);
+      elSub.textContent = "距离下一次推送 · " + activeCount + " 个任务正在守护";
+    } else {
+      heroTargetMs = 0;
+      elName.textContent = "当前没有待推送的排程任务";
+      elMeta.textContent = "点右上角「+ 新建任务」，设好时间 NAS 就会到点自动帮你发";
+      elSub.textContent = "暂无下一次排程";
+      elCd.textContent = "--:--:--";
+    }
+    tickHero();
+  }
+
+  function tickHero() {
+    var el = $("heroCountdown");
+    if (!el) return;
+    if (!heroTargetMs) { el.textContent = "--:--:--"; return; }
+    var sec = Math.floor((heroTargetMs - Date.now()) / 1000);
+    if (sec <= 0) { el.textContent = "即将推送"; return; }
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    el.textContent = ("0" + h).slice(-2) + ":" + ("0" + m).slice(-2) + ":" + ("0" + s).slice(-2);
   }
 
   function renderTasks() {
@@ -500,41 +540,53 @@
       });
     });
 
-    setHTML("taskGroups", BUCKETS.map(function (b) {
-      var items = buckets[b.key];
-      // 这几组没内容时不占版面，日常只留每天/每周/按间隔/一次性几栏
-      if (!items.length && b.hideEmpty) return "";
-      var isClosed = isClosedGroup(b.key, items.length);
-      return '<section class="group' + (isClosed ? " closed" : "") + '" data-key="' + b.key + '">' +
-        '<button class="group-head" data-key="' + b.key + '" aria-expanded="' + (!isClosed) + '">' +
-          '<span class="caret">▾</span>' +
-          '<span class="g-title">' + b.title + "</span>" +
-          '<span class="g-count">' + items.length + "</span>" +
-          '<span class="g-hint">' + b.hint + "</span>" +
-        "</button>" +
-        '<div class="group-body">' +
-          (items.length
-            ? items.map(taskCard).join("")
-            : '<div class="g-empty">这段时间没有要推送的任务</div>') +
-        "</div>" +
-      "</section>";
-    }).join(""));
+    // 1.0 方案 B：按周期平铺卡片 + 顶部周期筛选胶囊（计数与分组顺序沿用上方 buckets）
+    var orderMap = { once: ["once", "unscheduled"], daily: ["daily"], weekly: ["weekly"], interval: ["interval"], paused: ["paused"] };
+    var shownKeys = activeFilter === "all" ? BUCKETS.map(function (b) { return b.key; }) : (orderMap[activeFilter] || [activeFilter]);
+    var shown = [];
+    shownKeys.forEach(function (k) {
+      (buckets[k] || []).forEach(function (t) { shown.push(t); });
+    });
+
+    var cntMap = {
+      all: (state.tasks || []).length,
+      once: buckets.once.length,
+      daily: buckets.daily.length,
+      weekly: buckets.weekly.length,
+      interval: buckets.interval.length,
+      paused: buckets.paused.length
+    };
+    Array.prototype.forEach.call($("filterPills").querySelectorAll("button[data-f]"), function (b) {
+      b.className = b.dataset.f === activeFilter ? "on" : "";
+    });
+    Array.prototype.forEach.call($("filterPills").querySelectorAll("span[data-cnt]"), function (sp) {
+      sp.textContent = cntMap[sp.dataset.cnt] != null ? cntMap[sp.dataset.cnt] : "";
+    });
+    $("taskHint").textContent = activeFilter === "all"
+      ? "共 " + (state.tasks || []).length + " 个任务，开启后到点自动推送"
+      : "已筛选：当前显示 " + shown.length + " 个任务";
+
+    if (!shown.length) {
+      setHTML("taskGroups", '<div class="empty"><b>这个分类下还没有任务</b>点上方「全部任务」查看全部，或右上角「+ 新建任务」添加</div>');
+    } else {
+      setHTML("taskGroups", shown.map(taskCard).join(""));
+    }
+    renderHero();
   }
 
   function renderHistory() {
     var hist = state.history || [];
-    var box = $("historyList");
     if (!hist.length) {
-      setHTML("historyList", '<div class="empty" style="border:none;padding:22px 8px">还没有推送记录</div>');
+      setHTML("historyList", '<div class="empty" style="padding:22px 8px;border:none;background:transparent">还没有推送记录</div>');
       return;
     }
     setHTML("historyList", hist.map(function (h) {
       return '<div class="hitem">' +
         '<span class="dot ' + (h.ok ? "" : "fail") + '"></span>' +
-        '<span class="t">' + esc(fmtShort(h.time)) + "</span>" +
+        '<span class="t">' + esc(String(h.time || "").slice(11, 16) || fmtShort(h.time)) + "</span>" +
         '<span class="n">' + esc(h.task || "") + "</span>" +
         (h.recipient ? '<span class="who">→ ' + esc(h.recipient) + "</span>" : "") +
-        '<span class="m">' + esc(h.message || "") + "</span>" +
+        '<span class="m' + (h.ok ? "" : " fail") + '">' + esc(h.ok ? (h.message || "成功") : (h.message || "失败")) + "</span>" +
       "</div>";
     }).join(""));
   }
@@ -1018,6 +1070,13 @@
 
   /* ---------------- 事件 ---------------- */
   $("btnNew").addEventListener("click", function () { openModal(null); });
+  $("filterPills").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-f]");
+    if (!btn || !btn.dataset.f) return;
+    activeFilter = btn.dataset.f;
+    renderTasks();
+  });
+  setInterval(tickHero, 1000);
   $("btnClose").addEventListener("click", closeModal);
   $("btnCancel").addEventListener("click", closeModal);
   $("mask").addEventListener("click", function (e) { if (e.target === $("mask")) closeModal(); });

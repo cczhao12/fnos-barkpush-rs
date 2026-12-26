@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0（2026-12-26，视觉与图标正式版）
+
+- 全新「暖橙律动」UI：暖橙渐变下一次提醒横幅（带实时倒计时）、周期筛选胶囊（全部 / 单次 / 每天 / 每周 / 按间隔 / 已暂停）、彩色周期图标任务卡、右侧接收设备与最近推送面板；保留原生无构建 HTML/CSS/JS 与飞牛 iOS WKWebView 全部适配（16px 防缩放、--appvh 底部抽屉、滚轮 36px 行距、触摸优化）。
+- 新图标 A「暖橙声波」：珊瑚橙到莓红渐变超椭圆底 + 白铃铛与推送声波弧，同步替换包内 `ICON.PNG`、`ICON_256.PNG`、`app/ui/images/icon_64.png`、`icon_256.png`、`app/www/icon.png` 五处图标。
+- 修复 `0.1.0` 图标不显示问题：旧版图标 PNG 曾被文本换行清理误删压缩流内 `0D` 字节而损坏；现已改用纯二进制无损导出，并在 `.gitattributes` 声明 `*.png binary`，`verify-fpk.sh` 与 GitHub CI 自动校验所有包内 PNG 的 CRC 与 zlib 解压完整性及桌面图标尺寸。
+
 ## 0.1.0（2026-12-26，Rust 重写首版）
 
 - 后端从 Go 1.23（v2.5.11）完整重写为 Rust（tokio + axum + reqwest/rustls），编译为 x86_64 musl `static-pie` 纯静态单二进制，不再依赖系统 Python3。

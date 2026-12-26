@@ -3,3 +3,5 @@
 *.rs text eol=lf
 fpk/cmd/* text eol=lf
 fpk/manifest text eol=lf
+*.png binary
+*.PNG binary

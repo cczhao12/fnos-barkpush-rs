@@ -29,3 +29,10 @@
 5. **`cmd/main` 的 `BIN` 与 `status` 返回码**：`app.tgz` 解到 `TRIM_APPDEST` 根下后是 `server/barkpush-linux-amd64`（不带 `app/` 前缀）。`status` 未运行必须 `exit 3`（飞牛靠返回码判断，不是 exit 1）。读 `/proc/<pid>/cmdline` 校验防 PID 复用时把 `2>/dev/null` 放在 `<` 重定向前，避免进程刚退出瞬间报错刷屏。
 6. **CI 源替换**：仓库 `.cargo/config.toml` 是 rsproxy 国内镜像，GitHub Actions 在 runner 上会把它临时移走直连 crates.io（不影响 `--locked`）。`Cargo.lock` 必须提交。
 7. **跨机工具链**：Windows 本机没装 Rust，编译测试在 Linux 云主机临时目录进行；版本三处同步：`Cargo.toml` `version`、`src/lib.rs` `VERSION`、`fpk/manifest` `version`，CI 里 `package-fpk.sh` 版本参数和 workflow 硬编码的 `0.1.0` 在升版本时一起改（下一步可改成自动从 manifest 读版本，目前沿用显式参数清晰可控）。
+
+## 5. 1.0.0 视觉升级与「桌面图标不显示」事故复盘（重要）
+
+- 事故根因：0.1.0 准备阶段在 `fpk/` 下跑过 `find fpk -type f -exec sed -i 's/\r$//'`，PNG 压缩数据（IDAT）里天然存在 `0D 0A` 字节序列，`0D` 被当换行符删掉后 5 张 PNG 全部 CRC/zlib 损坏。服务接口测试全过所以没被发现，NAS 桌面图标直接渲染失败。
+- 铁律：**绝对禁止对 `fpk/` 下所有文件无差别跑 `sed` 清 CR**，清理范围只能限定在 `${STAGE}/cmd/*`、`*.sh`、`manifest`、`wizard/*`、`config/*` 等纯文本文件。`.gitattributes` 已加 `*.png binary` / `*.PNG binary`。
+- 1.0.0 防线：`scripts/verify-fpk.sh` 现在用 Python 解外层 `.fpk` tar 和内层 `app.tgz` tar，对里面每一个 `.png` 做逐块 CRC32 + zlib 解压完整性校验，并强制检查落盘 `ui/images/icon_64.png`(64×64)、`icon_256.png`(256×256)、`www/icon.png` 可完整解码，GitHub CI 每个包都会跑这套验收。
+- 1.0.0 前端结构：方案 B「暖橙律动」+ 图标 A「暖橙声波」。改 `app.js` 卡片模板时三条红线不能破：① 任务卡根元素保留 `class="task..."` 与 `data-id`（事件委托靠 `closest('.task')` 找任务）；② 设备卡根元素保留 `class="rec"` 与 `data-id`；③ 弹窗 DOM id、`.mask.show`、`WHEEL_ITEM=36` 对应 CSS 高度（36px 行高/72px 垫片/180px 视窗）不要动。筛选状态只有前端变量 `activeFilter`，不落盘、不改后端。

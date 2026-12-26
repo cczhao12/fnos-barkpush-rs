@@ -66,15 +66,15 @@ jobs:
         env:
           FNPACK: ${{ runner.temp }}/fnpack
         run: |
-          APP_NAME=barkpush-rs SERVICE_PORT=18318 bash scripts/package-fpk.sh "$(pwd)/build/barkpush" 0.1.0
-          bash scripts/verify-fpk.sh dist/barkpush-rs_0.1.0_x86.fpk 18318 barkpush-rs
+          APP_NAME=barkpush-rs SERVICE_PORT=18318 bash scripts/package-fpk.sh "$(pwd)/build/barkpush" 1.0.0
+          bash scripts/verify-fpk.sh dist/barkpush-rs_1.0.0_x86.fpk 18318 barkpush-rs
 
       - name: 打正式替换包 barkpush（端口 8317）并黑盒验收
         env:
           FNPACK: ${{ runner.temp }}/fnpack
         run: |
-          APP_NAME=barkpush SERVICE_PORT=8317 bash scripts/package-fpk.sh "$(pwd)/build/barkpush" 0.1.0
-          bash scripts/verify-fpk.sh dist/barkpush_0.1.0_x86.fpk 8317 barkpush
+          APP_NAME=barkpush SERVICE_PORT=8317 bash scripts/package-fpk.sh "$(pwd)/build/barkpush" 1.0.0
+          bash scripts/verify-fpk.sh dist/barkpush_1.0.0_x86.fpk 8317 barkpush
 
       - name: 生成 SHA256 校验清单
         run: (cd dist && sha256sum *.fpk > SHA256SUMS.txt && cat SHA256SUMS.txt)
@@ -82,7 +82,7 @@ jobs:
       - name: 上传 Actions artifact（保留 30 天）
         uses: actions/upload-artifact@v4
         with:
-          name: barkpush-rust-0.1.0-fpk
+          name: barkpush-rust-1.0.0-fpk
           path: |
             dist/*.fpk
             dist/SHA256SUMS.txt
@@ -98,8 +98,8 @@ jobs:
             dist/SHA256SUMS.txt
           generate_release_notes: true
           body: |
-            BarkPush Rust 重写首版（功能对齐 Go v2.5.11，纯 Rust + rustls 单静态二进制，只支持 x86_64）。
+            **Bark 定时推送 1.0.0（Rust 重写版）**：全新「暖橙律动」UI + 新图标 A「暖橙声波」，新增下一次推送实时倒计时横幅与周期筛选胶囊；同时修复上一版图标 PNG 文件被误清理换行符损坏、导致 NAS 桌面图标不显示的问题（打包验收已加入 PNG CRC 与解压完整性检查）。后端功能与 `config.json` 结构继续与 Go v2.5.11 保持兼容。
 
-            - **`barkpush-rs_0.1.0_x86.fpk`（推荐先装这个“试试”）**：并行隔离包，应用名 `barkpush-rs`、桌面图标「Bark·Rust」、端口 **18318**、独立数据目录 `/vol1/@appdata/barkpush-rs`。**不会和现有 Go 版 Bark 推送抢 8317，也不会重复推送**（里面是全新的空配置，自己建任务测试即可）。
-            - **`barkpush_0.1.0_x86.fpk`（正式替换包）**：应用名 `barkpush`、端口 **8317**，直接覆盖升级现有 Go 版，数据目录 `/vol1/@appdata/barkpush/config.json` 自动沿用兼容（升级前请先在飞牛应用中心停止旧版，或覆盖安装时自动走升级脚本）。
-            - 两个包均未签名（`--nosign`），SHA256 见 `SHA256SUMS.txt`。
+            - **`barkpush-rs_1.0.0_x86.fpk`**：并行隔离包，应用名 `barkpush-rs`、端口 **18318**、独立数据目录 `/vol1/@appdata/barkpush-rs`，可与现有版本并排安装体验。
+            - **`barkpush_1.0.0_x86.fpk`（推荐用于正式替换）**：应用名 `barkpush`、端口 **8317**，覆盖升级现有 BarkPush，`/vol1/@appdata/barkpush/config.json` 自动沿用兼容（升级后即可看到新图标和新界面）。
+            - 两个包均未签名（`--nosign`），仅支持 x86_64，SHA256 见 `SHA256SUMS.txt`。
